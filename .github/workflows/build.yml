@@ -3,6 +3,9 @@ name: Build FOS 1.0 (certus64)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -14,15 +17,17 @@ jobs:
 
       - name: Bersihkan Storage Runner & Install Paket
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift
+          sudo docker image prune -af || true
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3 unzip
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3 python2 unzip
+          sudo fallocate -l 12G /mnt/swap-fos && sudo chmod 600 /mnt/swap-fos && sudo mkswap /mnt/swap-fos && sudo swapon /mnt/swap-fos || true
+          df -h; free -h
 
       - name: Siapkan Repo Tool & Git Config
         run: |
           mkdir -p ~/bin
-          ST="storage.googleapis.com"
-          curl -sL "https://${ST}/git-repo-downloads/repo" > ~/bin/repo
+          curl -sL https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
           chmod a+x ~/bin/repo
           echo "$HOME/bin" >> $GITHUB_PATH
           git config --global user.name "FOS Builder"
@@ -32,51 +37,68 @@ jobs:
         run: |
           mkdir -p ~/android/lineage
           cd ~/android/lineage
-          GH="github.com"
-          repo init -u "https://${GH}/LineageOS/android.git" -b lineage-18.1 --depth=1 --git-lfs
+          repo init -u https://github.com/LineageOS/android.git -b lineage-18.1 --depth=1 --git-lfs
           repo sync -c -j16 --optimized-fetch --prune --force-sync --no-clone-bundle --no-tags
 
       - name: Ekstrak Device Tree & Tarik Dependencies
         run: |
-          mkdir -p ~/android/lineage/device/xiaomi/certus64
-          unzip -q "$GITHUB_WORKSPACE/android_device_xiaomi_certus64-lineage-18.1-alps.zip" -d ~/android/lineage/device/xiaomi/certus64
-          if [ ! -f ~/android/lineage/device/xiaomi/certus64/AndroidProducts.mk ]; then
-            SUBDIR=$(find ~/android/lineage/device/xiaomi/certus64 -maxdepth 2 -name "AndroidProducts.mk" -exec dirname {} \; | head -n 1)
-            mv "$SUBDIR"/* ~/android/lineage/device/xiaomi/certus64/
+          cd ~/android/lineage
+          DT=$PWD/device/xiaomi/certus64
+          mkdir -p $DT
+          unzip -qo "$GITHUB_WORKSPACE/android_device_xiaomi_certus64-lineage-18.1-alps.zip" -d $DT
+          if [ ! -f $DT/AndroidProducts.mk ]; then
+            SUB=$(dirname "$(find $DT -maxdepth 2 -name AndroidProducts.mk | head -n 1)")
+            mv "$SUB"/* $DT/
           fi
-          chmod +x ~/android/lineage/device/xiaomi/certus64/*.sh || true
-          GH="github.com"
-          git clone --depth=1 "https://${GH}/LineageOS/android_hardware_mediatek" -b lineage-19.1 ~/android/lineage/hardware/mediatek
-          rm -rf ~/android/lineage/hardware/mediatek/aidl ~/android/lineage/hardware/mediatek/hidl/mtkpower/1.2
-          git clone --depth=1 "https://${GH}/LineageOS/android_device_mediatek_sepolicy_vndr" -b lineage-18.1 ~/android/lineage/device/mediatek/sepolicy_vndr || true
-          
+          # pakai versi yang sudah diedit, kalau ada di repo
+          for f in lineage_certus64.mk lineage.dependencies; do
+            [ -f "$GITHUB_WORKSPACE/$f" ] && cp "$GITHUB_WORKSPACE/$f" $DT/
+          done
+          chmod +x $DT/*.sh || true
+          git clone --depth=1 -b lineage-18.1 https://github.com/LineageOS/android_device_mediatek_sepolicy_vndr device/mediatek/sepolicy_vndr || true
+
           source build/envsetup.sh
           breakfast certus64 || true
-          repo sync -c -j16 --optimized-fetch --prune --force-sync --no-clone-bundle --no-tags
+          repo sync -c -j16 --optimized-fetch --force-sync --no-clone-bundle --no-tags
+          test -d kernel/xiaomi/mt6765
+          test -d vendor/xiaomi
+
+          # lepas boot jar MediaTek (IMS/VoLTE) yang tidak ketemu
+          for f in $(grep -rl PRODUCT_BOOT_JARS device/xiaomi vendor/xiaomi --include=*.mk); do
+            sed -i -E '/PRODUCT_BOOT_JARS/,/^[[:space:]]*$/ s/mediatek-(common|framework|ims-base|ims-common|telecom-common|telephony-base|telephony-common)//g' "$f"
+          done
+          # skrip MediaTek di kernel butuh Python 2
+          D=kernel/xiaomi/mt6765/tools/dct/DrvGen.py
+          [ -f $D ] && sed -i '1s|^#!.*|#!/usr/bin/python2|' $D || true
 
       - name: Mulai Kompilasi FOS 1.0
+        timeout-minutes: 300
         run: |
           cd ~/android/lineage
-          export USE_CCACHE=1
-          export CCACHE_EXEC=/usr/bin/ccache
-          ccache -M 20G
+          export USE_CCACHE=0
           source build/envsetup.sh
           breakfast certus64
-          mka bacon -j$(nproc --all)
+          set -o pipefail
+          mka bacon 2>&1 | tee $GITHUB_WORKSPACE/build.log
 
       - name: Ubah Nama Output ke FOS 1.0
         run: |
           cd ~/android/lineage/out/target/product/certus64
-          ORIG_ZIP=$(ls lineage-18.1-*.zip | head -n 1)
-          NEW_ZIP=$(echo "$ORIG_ZIP" | sed 's/lineage-18.1-/FOS-1.0-/')
-          mv "$ORIG_ZIP" "$NEW_ZIP"
-          echo "ROM_FILE=$NEW_ZIP" >> $GITHUB_ENV
+          ORIG=$(ls lineage-18.1-*.zip | head -n 1)
+          NEW=${ORIG/lineage-18.1-/FOS-1.0-}
+          mv "$ORIG" "$NEW"
+          echo "ROM_FILE=$PWD/$NEW" >> $GITHUB_ENV
 
       - name: Upload Hasil Build ke GitHub Releases
         uses: softprops/action-gh-release@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: FOS-1.0-${{ github.run_number }}
           name: FOS 1.0 Build #${{ github.run_number }}
-          files: ~/android/lineage/out/target/product/certus64/${{ env.ROM_FILE }}
+          files: ${{ env.ROM_FILE }}
+
+      - name: Upload log kalau gagal
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-error
+          path: build.log
