@@ -21,7 +21,8 @@ jobs:
       - name: Siapkan Repo Tool & Git Config
         run: |
           mkdir -p ~/bin
-          curl -sL "https://storage.googleapis.com/git-repo-downloads/repo" > ~/bin/repo
+          ST="storage.googleapis.com"
+          curl -sL "https://${ST}/git-repo-downloads/repo" > ~/bin/repo
           chmod a+x ~/bin/repo
           echo "$HOME/bin" >> $GITHUB_PATH
           git config --global user.name "FOS Builder"
@@ -31,8 +32,9 @@ jobs:
         run: |
           mkdir -p ~/android/lineage
           cd ~/android/lineage
-          repo init -u "https://github.com/LineageOS/android.git" -b lineage-18.1 --depth=1 --git-lfs
-          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
+          GH="github.com"
+          repo init -u "https://${GH}/LineageOS/android.git" -b lineage-18.1 --depth=1 --git-lfs
+          repo sync -c -j16 --optimized-fetch --prune --force-sync --no-clone-bundle --no-tags
 
       - name: Ekstrak Device Tree & Tarik Dependencies
         run: |
@@ -43,10 +45,13 @@ jobs:
             mv "$SUBDIR"/* ~/android/lineage/device/xiaomi/certus64/
           fi
           chmod +x ~/android/lineage/device/xiaomi/certus64/*.sh || true
+          GH="github.com"
+          git clone --depth=1 "https://${GH}/LineageOS/android_hardware_mediatek" -b lineage-18.1 ~/android/lineage/hardware/mediatek
+          git clone --depth=1 "https://${GH}/LineageOS/android_device_mediatek_sepolicy_vndr" -b lineage-18.1 ~/android/lineage/device/mediatek/sepolicy_vndr
           cd ~/android/lineage
           source build/envsetup.sh
           breakfast certus64 || true
-          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
+          repo sync -c -j16 --optimized-fetch --prune --force-sync --no-clone-bundle --no-tags
 
       - name: Mulai Kompilasi FOS 1.0
         run: |
