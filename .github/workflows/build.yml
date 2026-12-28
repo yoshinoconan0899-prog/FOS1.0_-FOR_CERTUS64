@@ -21,7 +21,7 @@ jobs:
       - name: Siapkan Repo Tool & Git Config
         run: |
           mkdir -p ~/bin
-          curl https://googleapis.com > ~/bin/repo
+          curl -sL "https://googleapis.com/git-repo-downloads/repo" > ~/bin/repo
           chmod a+x ~/bin/repo
           echo "$HOME/bin" >> $GITHUB_PATH
           git config --global user.name "FOS Builder"
@@ -31,7 +31,7 @@ jobs:
         run: |
           mkdir -p ~/android/lineage
           cd ~/android/lineage
-          repo init -u https://github.com -b lineage-18.1 --depth=1 --git-lfs
+          repo init -u "https://github.com/LineageOS/android.git" -b lineage-18.1 --depth=1 --git-lfs
           repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
 
       - name: Ekstrak Device Tree & Tarik Dependencies
