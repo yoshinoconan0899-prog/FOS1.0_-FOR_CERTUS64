@@ -45,7 +45,7 @@ jobs:
             mv "$SUBDIR"/* ~/android/lineage/device/xiaomi/certus64/
           fi
           chmod +x ~/android/lineage/device/xiaomi/certus64/*.sh || true
-                    GH="github.com"
+          GH="github.com"
           git clone --depth=1 "https://${GH}/LineageOS/android_hardware_mediatek" -b lineage-19.1 ~/android/lineage/hardware/mediatek
           rm -rf ~/android/lineage/hardware/mediatek/aidl ~/android/lineage/hardware/mediatek/hidl/mtkpower/1.2
           git clone --depth=1 "https://${GH}/LineageOS/android_device_mediatek_sepolicy_vndr" -b lineage-18.1 ~/android/lineage/device/mediatek/sepolicy_vndr || true
