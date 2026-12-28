@@ -47,8 +47,9 @@ jobs:
           chmod +x ~/android/lineage/device/xiaomi/certus64/*.sh || true
           GH="github.com"
           git clone --depth=1 "https://${GH}/xiaomi-mt6765-dev/android_hardware_mediatek" ~/android/lineage/hardware/mediatek || git clone --depth=1 "https://${GH}/LineageOS/android_hardware_mediatek" -b lineage-19.1 ~/android/lineage/hardware/mediatek
+          rm -rf ~/android/lineage/hardware/mediatek/aidl
           git clone --depth=1 "https://${GH}/LineageOS/android_device_mediatek_sepolicy_vndr" -b lineage-19.1 ~/android/lineage/device/mediatek/sepolicy_vndr || true
-          
+
           cd ~/android/lineage
           source build/envsetup.sh
           breakfast certus64 || true
