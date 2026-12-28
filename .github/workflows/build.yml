@@ -64,6 +64,7 @@ jobs:
           git clone --depth=1 -b 10-alps https://github.com/Mayuri-Chan/android_kernel_xiaomi_mt6765.git kernel/xiaomi/mt6765
           git clone --depth=1 -b 11-alps https://github.com/Mayuri-Chan/proprietary_vendor_xiaomi.git vendor/xiaomi
           git clone --depth=1 -b main https://github.com/Mayuri-Chan/android_external_libaptX.git external/libaptx
+          sed -i '/source "net\/wireguard\/Kconfig"/d' kernel/xiaomi/mt6765/net/Kconfig
           test -d kernel/xiaomi/mt6765
           test -d vendor/xiaomi
 
