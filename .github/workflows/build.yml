@@ -60,6 +60,10 @@ jobs:
           source build/envsetup.sh
           breakfast certus64 || true
           repo sync -c -j16 --optimized-fetch --force-sync --no-clone-bundle --no-tags
+          mkdir -p kernel/xiaomi external
+          git clone --depth=1 -b 10-alps https://github.com/Mayuri-Chan/android_kernel_xiaomi_mt6765.git kernel/xiaomi/mt6765
+          git clone --depth=1 -b 11-alps https://github.com/Mayuri-Chan/proprietary_vendor_xiaomi.git vendor/xiaomi
+          git clone --depth=1 -b main https://github.com/Mayuri-Chan/android_external_libaptX.git external/libaptx
           test -d kernel/xiaomi/mt6765
           test -d vendor/xiaomi
 
